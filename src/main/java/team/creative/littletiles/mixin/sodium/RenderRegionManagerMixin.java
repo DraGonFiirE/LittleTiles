@@ -14,6 +14,7 @@ import net.caffeinemc.mods.sodium.client.render.chunk.compile.BuilderTaskOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildOutput;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegion;
 import net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegionManager;
+import team.creative.littletiles.client.LittleTilesClient;
 import team.creative.littletiles.client.mod.sodium.data.BuiltSectionMeshPartsExtender;
 import team.creative.littletiles.client.render.mc.RenderChunkExtender;
 
@@ -31,10 +32,17 @@ public class RenderRegionManagerMixin {
     @Inject(method = "uploadResults(Lnet/caffeinemc/mods/sodium/client/gl/device/CommandList;Lnet/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegion;Ljava/util/Collection;)V",
             at = @At("TAIL"), require = 1, remap = false, locals = LocalCapture.CAPTURE_FAILHARD)
     private void endUploadMeshes(CommandList commandList, RenderRegion region, Collection<BuilderTaskOutput> results, CallbackInfo info, ArrayList uploads) {
+        var handler = LittleTilesClient.ANIMATION_HANDLER;
+        if (handler == null || handler.doorFaces.isEmpty())
+            return;
         for (Object upload : uploads) {
             PendingSectionMeshUploadAccessor p = (PendingSectionMeshUploadAccessor) upload;
-            ((RenderChunkExtender) p.getSection()).uploaded(((TerrainRenderPassAccessor) p.getPass()).getRenderType(), ((BuiltSectionMeshPartsExtender) p.getMeshData())
-                    .getBuffers());
+            var buffers = ((BuiltSectionMeshPartsExtender) p.getMeshData()).getBuffers();
+            if (buffers != null) {
+                long section = p.getSection().getPosition().asLong();
+                var layer = ((TerrainRenderPassAccessor) p.getPass()).getRenderType();
+                handler.doorFaces.removeIf(face -> face.uploaded(section, layer, buffers));
+            }
         }
     }
 }

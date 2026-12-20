@@ -1,5 +1,6 @@
 package team.creative.littletiles.client.level;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -65,6 +66,7 @@ import team.creative.creativecore.common.util.type.itr.FilterIterator;
 import team.creative.littletiles.LittleTiles;
 import team.creative.littletiles.api.client.entity.LevelTransitionListener;
 import team.creative.littletiles.client.mod.sodium.SodiumManager;
+import team.creative.littletiles.client.render.block.DoorNeighbourFace;
 import team.creative.littletiles.client.render.level.LittleRenderChunk;
 import team.creative.littletiles.client.render.level.transition.LittleLevelTransitionManagerClient;
 import team.creative.littletiles.common.block.mc.BlockTile;
@@ -82,6 +84,7 @@ public class LittleAnimationHandlerClient extends LittleAnimationHandler impleme
     private static final int LONG_TICK_INTERVAL = 40;
     public static final int MAX_INTERVALS_WAITING = 2;
     
+    public final List<DoorNeighbourFace> doorFaces = new ArrayList<>();
     private final HashMap<UUID, EntityTransitionHolder> transitions = new HashMap<>();
     private final PriorityBlockingQueue<LittleRenderChunk.CompileTask> toBatchHighPriority = Queues.newPriorityBlockingQueue();
     private final Queue<LittleRenderChunk.CompileTask> toBatchLowPriority = Queues.newLinkedBlockingDeque();
@@ -365,6 +368,8 @@ public class LittleAnimationHandlerClient extends LittleAnimationHandler impleme
         MultiBufferSource bufferSource = mc.renderBuffers().bufferSource();
         
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        if (!doorFaces.isEmpty())
+            doorFaces.removeIf(face -> face.render(pose, bufferSource, cam));
         for (LittleEntity animation : this)
             animation.getRenderManager().renderBlockEntitiesAndDestruction(pose, frustum, cam, frameTime, bufferSource);
         
@@ -443,6 +448,8 @@ public class LittleAnimationHandlerClient extends LittleAnimationHandler impleme
     @Override
     public void unload() {
         super.unload();
+        doorFaces.forEach(DoorNeighbourFace::discard);
+        doorFaces.clear();
         transitions.clear();
         LittleLevelTransitionManagerClient.unload();
         NeoForge.EVENT_BUS.unregister(this);

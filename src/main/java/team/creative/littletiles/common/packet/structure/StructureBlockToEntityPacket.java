@@ -1,5 +1,6 @@
 package team.creative.littletiles.common.packet.structure;
 
+import java.util.HashSet;
 import java.util.UUID;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
@@ -11,15 +12,20 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import team.creative.littletiles.client.LittleTilesClient;
+import team.creative.littletiles.client.mod.sodium.SodiumManager;
+import team.creative.littletiles.client.render.block.DoorNeighbourFace;
 import team.creative.littletiles.client.render.cache.LayeredBufferCache;
 import team.creative.littletiles.client.render.cache.buffer.BufferCache;
 import team.creative.littletiles.client.render.cache.build.RenderingLevelHandler;
 import team.creative.littletiles.common.action.exception.LittleActionException;
 import team.creative.littletiles.common.block.entity.BETiles;
+import team.creative.littletiles.common.block.little.tile.parent.StructureParentCollection;
 import team.creative.littletiles.common.entity.animation.LittleAnimationEntity;
 import team.creative.littletiles.common.math.location.StructureLocation;
+import team.creative.littletiles.common.mod.sable.SableManager;
 import team.creative.littletiles.common.structure.LittleStructure;
 import team.creative.littletiles.common.structure.connection.children.StructureChildConnection;
+import team.creative.littletiles.common.structure.type.animation.LittleDoor;
 
 public class StructureBlockToEntityPacket extends StructurePacket {
     
@@ -33,7 +39,7 @@ public class StructureBlockToEntityPacket extends StructurePacket {
     }
     
     private void queueStructure(Long2ObjectMap<SectionPos> chunks, RenderingLevelHandler target, Level targetLevel, RenderingLevelHandler origin, Level originLevel,
-            LittleStructure structure, LittleAnimationEntity entity) throws LittleActionException {
+            LittleStructure structure, LittleAnimationEntity entity, HashSet<StructureParentCollection> moving) throws LittleActionException {
         for (BETiles be : structure.blocks()) {
             
             BlockEntity block = entity.getSubLevel().getBlockEntity(be.getBlockPos());
@@ -41,6 +47,8 @@ public class StructureBlockToEntityPacket extends StructurePacket {
                 continue;
             
             BETiles targetBE = (BETiles) block;
+            if (moving != null && be.getStructure(structure.getIndex()) instanceof StructureParentCollection group)
+                moving.add(group);
             
             var pos = SectionPos.asLong(be.getBlockPos());
             SectionPos section = chunks.get(pos);
@@ -77,7 +85,7 @@ public class StructureBlockToEntityPacket extends StructurePacket {
             if (child.isLinkToAnotherWorld())
                 continue;
             try {
-                queueStructure(chunks, target, targetLevel, origin, originLevel, child.getStructure(), entity);
+                queueStructure(chunks, target, targetLevel, origin, originLevel, child.getStructure(), entity, moving);
             } catch (LittleActionException e) {}
         }
     }
@@ -88,8 +96,14 @@ public class StructureBlockToEntityPacket extends StructurePacket {
             requiresClient(player);
             Long2ObjectMap<SectionPos> chunks = new Long2ObjectOpenHashMap<>();
             LittleAnimationEntity ani = (LittleAnimationEntity) LittleTilesClient.ANIMATION_HANDLER.find(uuid);
-            queueStructure(chunks, RenderingLevelHandler.of(ani.getSubLevel(), null), ani.getSubLevel(), RenderingLevelHandler.of(structure.getStructureLevel(), structure
-                    .getStructurePos()), structure.getStructureLevel(), structure, ani);
+            Level level = structure.getStructureLevel();
+            var pos = structure.getStructurePos();
+            var origin = RenderingLevelHandler.of(level, pos);
+            HashSet<StructureParentCollection> moving = structure instanceof LittleDoor door && door.currentIndex() == 0 &&
+                    (origin == RenderingLevelHandler.VANILLA || origin == SodiumManager.RENDERING_LEVEL) && !SableManager.isSubLevel(level, pos) ? new HashSet<>() : null;
+            queueStructure(chunks, RenderingLevelHandler.of(ani.getSubLevel(), null), ani.getSubLevel(), origin, level, structure, ani, moving);
+            if (moving != null)
+                DoorNeighbourFace.collect(ani, moving, LittleTilesClient.ANIMATION_HANDLER.doorFaces);
         } catch (LittleActionException | ClassCastException e) {
             e.printStackTrace();
         }

@@ -1,5 +1,6 @@
 package team.creative.littletiles.client.render.block;
 
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -40,6 +41,7 @@ import team.creative.littletiles.common.structure.exception.NotYetConnectedExcep
 public class BERenderManager {
     
     private BETiles be;
+    volatile ConcurrentLinkedQueue<DoorNeighbourFace> doorFaces;
     
     private volatile AtomicInteger blocked = new AtomicInteger(0);
     private volatile byte requestedIndex = -1;
@@ -200,6 +202,10 @@ public class BERenderManager {
                 queued = false;
             this.hasLightChanged = false;
             bufferCache.setBuffers(buffers);
+            var faces = doorFaces;
+            if (done && faces != null)
+                for (var face : faces)
+                    face.built = buffers.get(face.layer);
             return done;
         }
     }

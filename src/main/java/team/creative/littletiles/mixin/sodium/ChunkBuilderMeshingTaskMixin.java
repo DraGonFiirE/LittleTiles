@@ -27,6 +27,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import team.creative.creativecore.common.util.type.map.ChunkLayerMap;
 import team.creative.littletiles.client.mod.sodium.buffer.SodiumBufferUploader;
+import team.creative.littletiles.client.mod.sodium.data.BuiltSectionMeshPartsExtender;
 import team.creative.littletiles.client.mod.sodium.renderer.BlockRendererExtender;
 import team.creative.littletiles.client.render.cache.buffer.BufferCollection;
 import team.creative.littletiles.client.render.cache.pipeline.LittleRenderPipelineType;
@@ -91,6 +92,10 @@ public abstract class ChunkBuilderMeshingTaskMixin extends ChunkBuilderTask<Chun
     @Inject(at = @At("TAIL"), remap = false, require = 1,
             method = "execute(Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildContext;Lnet/caffeinemc/mods/sodium/client/util/task/CancellationToken;)Lnet/caffeinemc/mods/sodium/client/render/chunk/compile/ChunkBuildOutput;")
     public void performBuildEnd(ChunkBuildContext buildContext, CancellationToken cancellationSource, CallbackInfoReturnable<ChunkBuildOutput> info) {
+        var output = info.getReturnValue();
+        if (caches != null && output != null)
+            for (var entry : output.meshes.entrySet())
+                ((BuiltSectionMeshPartsExtender) entry.getValue()).setBuffers(caches.get(((TerrainRenderPassAccessor) entry.getKey()).getRenderType()));
         LittleRenderPipelineType.endCompile((RenderChunkExtender) render);
         this.buildContext = null;
         this.caches = null;
